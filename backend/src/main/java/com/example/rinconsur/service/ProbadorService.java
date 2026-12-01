@@ -1,0 +1,140 @@
+package com.example.rinconsur.service;
+
+import com.example.rinconsur.model.Evidencia;
+import com.example.rinconsur.model.HistorialEstado;
+import com.example.rinconsur.model.Probador;
+import com.example.rinconsur.repository.EvidenciaRepository;
+import com.example.rinconsur.repository.HistorialEstadoRepository;
+import com.example.rinconsur.repository.ProbadorRepository;
+import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class ProbadorService {
+
+    private final ProbadorRepository probadorRepository;
+    private final HistorialEstadoRepository historialEstadoRepository;
+    private final EvidenciaRepository evidenciaRepository;
+
+    private final Path directorioUploads = Paths.get("uploads");
+
+    @PostConstruct
+    @Transactional
+    public void inicializar() {
+        try {
+            if (!Files.exists(directorioUploads)) {
+                Files.createDirectories(directorioUploads);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("No se pudo crear el directorio uploads", e);
+        }
+
+        // Precarga 4 probadores iniciales con su historial si la base de datos está vacía
+        if (probadorRepository.count() == 0) {
+            long ahora = System.currentTimeMillis();
+            for (int i = 1; i <= 4; i++) {
+                Probador nuevo = probadorRepository.save(new Probador(null, i, "Disponible", null, null));
+                historialEstadoRepository.save(
+                        new HistorialEstado(null, nuevo.getId(), nuevo.getNumero(), "Disponible", ahora, null)
+                );
+            }
+        }
+    }
+
+    public List<Probador> obtenerTodos() {
+        return probadorRepository.findAllByOrderByNumeroAsc();
+    }
+
+    @Transactional
+    public Probador crearProbador() {
+        int siguienteNumero = probadorRepository.findTopByOrderByNumeroDesc()
+                .map(p -> p.getNumero() + 1)
+                .orElse(1);
+
+        long ahora = System.currentTimeMillis();
+        Probador creado = probadorRepository.save(
+                new Probador(null, siguienteNumero, "Disponible", null, null)
+        );
+
+        historialEstadoRepository.save(
+                new HistorialEstado(null, creado.getId(), creado.getNumero(), "Disponible", ahora, null)
+        );
+
+        return creado;
+    }
+
+    @Transactional
+    public Probador cambiarEstado(Integer idProbador, String nuevoEstado) {
+        Probador probador = probadorRepository.findById(idProbador)
+                .orElseThrow(() -> new IllegalArgumentException("Probador no encontrado con ID: " + idProbador));
+
+        if (probador.getEstado().equals(nuevoEstado)) {
+            return probador;
+        }
+
+        long ahora = System.currentTimeMillis();
+        probador.setEstado(nuevoEstado);
+        probador.setInicioOcupacion("Ocupado".equals(nuevoEstado) ? ahora : null);
+        Probador actualizado = probadorRepository.save(probador);
+
+        // Cierra el registro activo anterior y abre el nuevo estado en el historial
+        historialEstadoRepository.cerrarEstadoActivo(idProbador, ahora);
+        historialEstadoRepository.save(
+                new HistorialEstado(null, idProbador, probador.getNumero(), nuevoEstado, ahora, null)
+        );
+
+        return actualizado;
+    }
+
+    @Transactional
+    public Probador guardarEvidencia(Integer idProbador, MultipartFile archivo) throws IOException {
+        Probador probador = probadorRepository.findById(idProbador)
+                .orElseThrow(() -> new IllegalArgumentException("Probador no encontrado con ID: " + idProbador));
+
+        String nombreArchivo = UUID.randomUUID() + "_" + archivo.getOriginalFilename();
+        Path destino = directorioUploads.resolve(nombreArchivo);
+        Files.copy(archivo.getInputStream(), destino, StandardCopyOption.REPLACE_EXISTING);
+
+        String rutaRelativa = "/uploads/" + nombreArchivo;
+        long ahora = System.currentTimeMillis();
+
+        probador.setFotoEvidencia(rutaRelativa);
+        Probador actualizado = probadorRepository.save(probador);
+
+        evidenciaRepository.save(
+                new Evidencia(null, idProbador, probador.getNumero(), rutaRelativa, ahora)
+        );
+
+        return actualizado;
+    }
+
+    public List<HistorialEstado> obtenerHistorialPorProbador(Integer idProbador) {
+        return historialEstadoRepository.findByIdProbadorOrderByFechaInicioDesc(idProbador);
+    }
+
+    public List<Evidencia> obtenerTodasLasEvidencias() {
+        return evidenciaRepository.findAllByOrderByFechaDesc();
+    }
+
+    @Transactional
+    public void eliminarProbador(Integer idProbador) {
+        if (!probadorRepository.existsById(idProbador)) {
+            throw new IllegalArgumentException("Probador no encontrado con ID: " + idProbador);
+        }
+        historialEstadoRepository.deleteByIdProbador(idProbador);
+        evidenciaRepository.deleteByIdProbador(idProbador);
+        probadorRepository.deleteById(idProbador);
+    }
+}
