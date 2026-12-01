@@ -3,6 +3,10 @@ package com.example.rinconsur.viewmodel
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.rinconsur.model.HistorialEstadoProbador
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -25,8 +29,13 @@ class ProbadorViewModel(
     private val probadorDao = database.probadorDao()
     private val evidenciaDao = database.evidenciaDao()
 
+    private val historialDao = database.historialEstadoDao()
+
     val probadores = mutableStateListOf<Probador>()
     val evidencias = mutableStateListOf<Evidencia>()
+
+    var historialSeleccionado by mutableStateOf<List<HistorialEstadoProbador>>(emptyList())
+        private set
 
     private var cargando = true
 
@@ -91,6 +100,22 @@ class ProbadorViewModel(
             val listaProbadores = probadorDao.obtenerProbadores()
             val listaEvidencias = evidenciaDao.obtenerEvidencias()
 
+            // Asegura que cada probador existente o precargado tenga al menos su estado inicial en historial_estados
+            val ahora = System.currentTimeMillis()
+            listaProbadores.forEach { probador ->
+                if (historialDao.obtenerPorProbador(probador.id).isEmpty()) {
+                    historialDao.insertar(
+                        HistorialEstadoProbador(
+                            idProbador = probador.id,
+                            numeroProbador = probador.numero,
+                            estado = probador.estado,
+                            fechaInicio = probador.inicioOcupacion ?: ahora,
+                            fechaFin = null
+                        )
+                    )
+                }
+            }
+
             withContext(Dispatchers.Main) {
                 probadores.clear()
                 probadores.addAll(listaProbadores)
@@ -154,33 +179,40 @@ class ProbadorViewModel(
     }
 
     fun cambiarEstado(id: Int, nuevoEstado: String) {
-        if (cargando) return
+        val probadorActual = probadores.find { it.id == id } ?: return
+        // Evita duplicar registros en el historial si se presiona el mismo estado
+        if (probadorActual.estado == nuevoEstado) return
 
-        val indice = probadores.indexOfFirst { it.id == id }
-
-        if (indice != -1) {
-            val probador = probadores[indice]
-
-            val inicio = if (nuevoEstado == "Ocupado") {
-                probador.inicioOcupacion ?: System.currentTimeMillis()
-            } else {
-                null
-            }
-
-            val actualizado = probador.copy(
+        viewModelScope.launch {
+            val ahora = System.currentTimeMillis()
+            val probadorActualizado = probadorActual.copy(
                 estado = nuevoEstado,
-                inicioOcupacion = inicio,
-                fotoEvidencia = if (nuevoEstado == "Pendiente de revisión") {
-                    probador.fotoEvidencia
-                } else {
-                    null
-                }
+                inicioOcupacion = if (nuevoEstado == "Ocupado") ahora else null
             )
 
-            probadores[indice] = actualizado
+            withContext(Dispatchers.IO) {
+                // 1. Actualiza el probador en Room usando tu método existente
+                probadorDao.guardarProbador(probadorActualizado)
 
-            viewModelScope.launch(Dispatchers.IO) {
-                probadorDao.guardarProbador(actualizado)
+                // 2. Cierra el estado anterior en el historial poniéndole fechaFin
+                historialDao.cerrarEstadoActivo(id, ahora)
+
+                // 3. Abre el nuevo estado en el historial
+                historialDao.insertar(
+                    HistorialEstadoProbador(
+                        idProbador = id,
+                        numeroProbador = probadorActual.numero,
+                        estado = nuevoEstado,
+                        fechaInicio = ahora,
+                        fechaFin = null
+                    )
+                )
+            }
+
+            // Actualiza la lista observable en la UI (o llama a cargarProbadores())
+            val indice = probadores.indexOfFirst { it.id == id }
+            if (indice != -1) {
+                probadores[indice] = probadorActualizado
             }
         }
     }
@@ -299,21 +331,32 @@ class ProbadorViewModel(
     }
 
     fun agregarProbador() {
-        if (cargando) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val nuevoNumero = (probadores.maxOfOrNull { it.numero } ?: 0) + 1
+                // Aquí mantienes la misma lógica que ya usas para asignar el id
+                val nuevoId = (probadores.maxOfOrNull { it.id } ?: 0) + 1
 
-        val nuevoId = (probadores.maxOfOrNull { it.id } ?: 0) + 1
-        val nuevoNumero = (probadores.maxOfOrNull { it.numero } ?: 0) + 1
+                val nuevoProbador = Probador(
+                    id = nuevoId,
+                    numero = nuevoNumero,
+                    estado = "Disponible"
+                )
 
-        val nuevo = Probador(
-            nuevoId,
-            nuevoNumero,
-            "Disponible"
-        )
+                probadorDao.guardarProbador(nuevoProbador)
 
-        probadores.add(nuevo)
-
-        viewModelScope.launch(Dispatchers.IO) {
-            probadorDao.guardarProbador(nuevo)
+                // Usas directamente nuevoProbador.id
+                historialDao.insertar(
+                    HistorialEstadoProbador(
+                        idProbador = nuevoProbador.id,
+                        numeroProbador = nuevoProbador.numero,
+                        estado = nuevoProbador.estado,
+                        fechaInicio = System.currentTimeMillis(),
+                        fechaFin = null
+                    )
+                )
+            }
+            cargarDatos()
         }
     }
 
@@ -328,6 +371,14 @@ class ProbadorViewModel(
 
         viewModelScope.launch(Dispatchers.IO) {
             probadorDao.eliminarProbador(probador)
+        }
+    }
+
+    fun cargarHistorialProbador(idProbador: Int) {
+        viewModelScope.launch {
+            historialSeleccionado = withContext(Dispatchers.IO) {
+                historialDao.obtenerPorProbador(idProbador)
+            }
         }
     }
 }

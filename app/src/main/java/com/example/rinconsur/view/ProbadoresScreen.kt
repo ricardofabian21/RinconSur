@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
@@ -41,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.rinconsur.viewmodel.ProbadorViewModel
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +59,10 @@ fun ProbadoresScreen(
     var fotografia by remember { mutableStateOf<Bitmap?>(null) }
     var probadorFotografiado by remember { mutableStateOf<Int?>(null) }
     var probadorPendiente by remember { mutableStateOf<Int?>(null) }
+
+    // Estados para controlar el modal del historial
+    var probadorHistorialAbierto by remember { mutableStateOf<Int?>(null) }
+    var numeroProbadorHistorial by remember { mutableIntStateOf(0) }
 
     // Launcher de Cámara
     val camaraLauncher = rememberLauncherForActivityResult(
@@ -168,17 +176,32 @@ fun ProbadoresScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Header con número de probador y Badge Animado de Estado
+                        // Header con número de probador, botón de historial y Badge Animado de Estado
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Probador #${probador.numero}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Probador #${probador.numero}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                IconButton(
+                                    onClick = {
+                                        numeroProbadorHistorial = probador.numero
+                                        probadorHistorialAbierto = probador.id
+                                        probadorViewModel.cargarHistorialProbador(probador.id)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.History,
+                                        contentDescription = "Ver historial de estados",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
 
                             // Badge con animación de transición de colores
                             EstadoBadge(estado = probador.estado)
@@ -421,9 +444,106 @@ fun ProbadoresScreen(
                 }
             }
         }
+
+        // Modal Bottom Sheet para mostrar el Historial de Estados del Probador
+        if (probadorHistorialAbierto != null) {
+            ModalBottomSheet(
+                onDismissRequest = { probadorHistorialAbierto = null }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Historial - Probador #$numeroProbadorHistorial",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    if (probadorViewModel.historialSeleccionado.isEmpty()) {
+                        Text(
+                            text = "Aún no hay cambios de estado registrados para este probador.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.heightIn(max = 400.dp)
+                        ) {
+                            items(
+                                items = probadorViewModel.historialSeleccionado,
+                                key = { it.id }
+                            ) { registro ->
+                                val duracionMs = registro.obtenerDuracionMs(tiempoActual)
+                                val enCurso = registro.fechaFin == null
+
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (enCurso)
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                                        else
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = registro.estado,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            val inicioStr = formatearHora(registro.fechaInicio)
+                                            val finStr = registro.fechaFin?.let { formatearHora(it) } ?: "Actualidad"
+                                            Text(
+                                                text = "$inicioStr - $finStr",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (enCurso)
+                                                MaterialTheme.colorScheme.primary
+                                            else
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = formatearDuracion(duracionMs),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (enCurso)
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                else
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
-
 
 @Composable
 private fun EstadoBadge(estado: String) {
@@ -457,5 +577,23 @@ private fun EstadoBadge(estado: String) {
             fontWeight = FontWeight.Bold,
             color = animatedTextColor
         )
+    }
+}
+
+private fun formatearHora(timestamp: Long): String {
+    val sdf = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    return sdf.format(Date(timestamp))
+}
+
+private fun formatearDuracion(ms: Long): String {
+    val segundosTotales = ms / 1000
+    val horas = segundosTotales / 3600
+    val minutos = (segundosTotales % 3600) / 60
+    val segundos = segundosTotales % 60
+
+    return when {
+        horas > 0 -> "${horas}h ${minutos}m"
+        minutos > 0 -> "${minutos}m ${segundos}s"
+        else -> "${segundos}s"
     }
 }

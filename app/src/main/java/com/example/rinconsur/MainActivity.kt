@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.Room
 import com.example.rinconsur.database.AppDatabase
 import com.example.rinconsur.database.MIGRATION_1_2
+import com.example.rinconsur.database.MIGRATION_2_3
 import com.example.rinconsur.model.Usuario
 import com.example.rinconsur.ui.theme.RinconSurTheme
 import com.example.rinconsur.view.*
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
             AppDatabase::class.java,
             "rinconsur_db"
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
         val usuarioDao = database.usuarioDao()

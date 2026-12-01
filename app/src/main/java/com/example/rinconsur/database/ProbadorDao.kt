@@ -16,7 +16,7 @@ interface ProbadorDao {
     suspend fun obtenerProbadores(): List<Probador>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun guardarProbador(probador: Probador)
+    suspend fun guardarProbador(probador: Probador): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun guardarProbadores(probadores: List<Probador>)
