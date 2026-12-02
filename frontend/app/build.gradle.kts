@@ -63,6 +63,7 @@
 
         testImplementation(libs.junit)
         androidTestImplementation(platform(libs.androidx.compose.bom))
+        testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
         androidTestImplementation(libs.androidx.compose.ui.test.junit4)
         androidTestImplementation(libs.androidx.espresso.core)
         androidTestImplementation(libs.androidx.junit)

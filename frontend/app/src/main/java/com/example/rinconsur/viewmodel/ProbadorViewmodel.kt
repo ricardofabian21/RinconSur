@@ -218,7 +218,6 @@ class ProbadorViewModel(
         }
     }
 
-    // --- FUNCIÓN FUSIONADA Y PROTEGIDA CONTRA CRASHES ---
     // POST - Guardar evidencia fotográfica
     fun guardarEvidencia(id: Int, imagen: Bitmap?) {
 
