@@ -128,6 +128,39 @@ public class ProbadorService {
         return evidenciaRepository.findAllByOrderByFechaDesc();
     }
 
+    // Eliminar evidencia fotográfica
+@Transactional(rollbackFor = IOException.class)
+public void eliminarEvidencia(Long id) throws IOException {
+
+    Evidencia evidencia = evidenciaRepository.findById(id)
+            .orElseThrow(() ->
+                    new IllegalArgumentException("Evidencia no encontrada"));
+
+    String ruta = evidencia.getRutaFoto();
+
+    Path carpeta = directorioUploads.toAbsolutePath().normalize();
+    Path archivo = carpeta.resolve(
+            Paths.get(ruta).getFileName()
+    ).normalize();
+
+    if (!ruta.startsWith("/uploads/") || !archivo.startsWith(carpeta)) {
+        throw new IllegalArgumentException("Ruta de imagen inválida");
+    }
+
+    Probador probador = probadorRepository
+            .findById(evidencia.getIdProbador())
+            .orElse(null);
+
+    if (probador != null && ruta.equals(probador.getFotoEvidencia())) {
+        probador.setFotoEvidencia(null);
+        probadorRepository.save(probador);
+    }
+
+    evidenciaRepository.delete(evidencia);
+
+    Files.deleteIfExists(archivo);
+}
+
     @Transactional
     public void eliminarProbador(Integer idProbador) {
         if (!probadorRepository.existsById(idProbador)) {

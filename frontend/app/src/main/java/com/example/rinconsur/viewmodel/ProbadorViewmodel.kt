@@ -1,7 +1,16 @@
 package com.example.rinconsur.viewmodel
 
+import com.example.rinconsur.api.RetrofitClient
+import com.example.rinconsur.api.CambioEstadoRequest
+import okhttp3.MultipartBody
+import okhttp3.MediaType
+import okhttp3.RequestBody
+import android.util.Log
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.mutableStateMapOf
+import java.net.URL
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +29,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
 
+
 class ProbadorViewModel(
     application: Application,
     private val database: AppDatabase
@@ -33,11 +43,13 @@ class ProbadorViewModel(
 
     val probadores = mutableStateListOf<Probador>()
     val evidencias = mutableStateListOf<Evidencia>()
+    private val fotos = mutableStateMapOf<String, Bitmap>()
+    private val fotosDescargando = mutableSetOf<String>()
 
     var historialSeleccionado by mutableStateOf<List<HistorialEstadoProbador>>(emptyList())
         private set
 
-    private var cargando = true
+    private var cargando = false
 
     init {
         viewModelScope.launch {
@@ -178,143 +190,116 @@ class ProbadorViewModel(
         )
     }
 
+    // PUT - Cambiar estado del probador
     fun cambiarEstado(id: Int, nuevoEstado: String) {
+
         val probadorActual = probadores.find { it.id == id } ?: return
-        // Evita duplicar registros en el historial si se presiona el mismo estado
+
         if (probadorActual.estado == nuevoEstado) return
 
         viewModelScope.launch {
-            val ahora = System.currentTimeMillis()
-            val probadorActualizado = probadorActual.copy(
-                estado = nuevoEstado,
-                inicioOcupacion = if (nuevoEstado == "Ocupado") ahora else null
-            )
-
-            withContext(Dispatchers.IO) {
-                // 1. Actualiza el probador en Room usando tu método existente
-                probadorDao.guardarProbador(probadorActualizado)
-
-                // 2. Cierra el estado anterior en el historial poniéndole fechaFin
-                historialDao.cerrarEstadoActivo(id, ahora)
-
-                // 3. Abre el nuevo estado en el historial
-                historialDao.insertar(
-                    HistorialEstadoProbador(
-                        idProbador = id,
-                        numeroProbador = probadorActual.numero,
-                        estado = nuevoEstado,
-                        fechaInicio = ahora,
-                        fechaFin = null
-                    )
+            try {
+                val actualizado = RetrofitClient.api.cambiarEstado(
+                    id,
+                    CambioEstadoRequest(nuevoEstado)
                 )
-            }
 
-            // Actualiza la lista observable en la UI (o llama a cargarProbadores())
-            val indice = probadores.indexOfFirst { it.id == id }
-            if (indice != -1) {
-                probadores[indice] = probadorActualizado
+                val indice = probadores.indexOfFirst { it.id == id }
+
+                if (indice != -1) {
+                    probadores[indice] = actualizado
+                }
+
+                Log.d("RETROFIT", "Estado actualizado: $actualizado")
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al cambiar estado", e)
             }
         }
     }
 
     // --- FUNCIÓN FUSIONADA Y PROTEGIDA CONTRA CRASHES ---
+    // POST - Guardar evidencia fotográfica
     fun guardarEvidencia(id: Int, imagen: Bitmap?) {
-        if (cargando) return
-        // 1. Protección contra NullPointerException
+
         if (imagen == null || imagen.isRecycled) return
 
-        val indice = probadores.indexOfFirst { it.id == id }
-
-        if (indice != -1) {
-            val probador = probadores[indice]
-
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    // 2. Guardar foto en disco en hilo IO en segundo plano
+        viewModelScope.launch {
+            try {
+                val archivo = withContext(Dispatchers.IO) {
                     val ruta = storage.guardarFoto(id, imagen)
-                    val fecha = System.currentTimeMillis()
-
-                    val nuevoId = maxOf(
-                        fecha,
-                        (evidencias.maxOfOrNull { it.id } ?: 0L) + 1L
-                    )
-
-                    val evidencia = Evidencia(
-                        id = nuevoId,
-                        idProbador = probador.id,
-                        numeroProbador = probador.numero,
-                        rutaFoto = ruta,
-                        fecha = fecha
-                    )
-
-                    val actualizado = probador.copy(
-                        estado = "Pendiente de revisión",
-                        inicioOcupacion = null,
-                        fotoEvidencia = ruta
-                    )
-
-                    // 3. Persistir transaccionalmente en Room
-                    database.withTransaction {
-                        evidenciaDao.guardarEvidencia(evidencia)
-                        probadorDao.guardarProbador(actualizado)
-                    }
-
-                    // 4. Actualizar listas de Compose en el Hilo Principal
-                    withContext(Dispatchers.Main) {
-                        evidencias.add(0, evidencia)
-                        probadores[indice] = actualizado
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                    File(ruta)
                 }
+
+                val cuerpo = RequestBody.create(
+                    MediaType.parse("image/jpeg"),
+                    archivo
+                )
+
+                val parte = MultipartBody.Part.createFormData(
+                    "imagen",
+                    archivo.name,
+                    cuerpo
+                )
+
+                RetrofitClient.api.guardarEvidencia(id, parte)
+
+                val actualizado = RetrofitClient.api.cambiarEstado(
+                    id,
+                    CambioEstadoRequest("Pendiente de revisión")
+                )
+
+                val indice = probadores.indexOfFirst { it.id == id }
+
+                if (indice != -1) {
+                    probadores[indice] = actualizado
+                }
+
+                val listaEvidencias =
+                    RetrofitClient.api.obtenerEvidencias()
+
+                evidencias.clear()
+                evidencias.addAll(listaEvidencias)
+
+                Log.d("RETROFIT", "Evidencia guardada correctamente")
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al guardar evidencia", e)
             }
         }
     }
-
+    // DELETE - Eliminar evidencia del Backend
     suspend fun eliminarEvidencia(ruta: String): Boolean {
-        if (cargando) return false
+
+        val evidencia = evidencias.find {
+            it.rutaFoto == ruta
+        } ?: return false
 
         return try {
-            withContext(Dispatchers.IO) {
-                val evidencia = evidenciaDao.obtenerEvidencias()
-                    .find { it.rutaFoto == ruta }
-                    ?: return@withContext false
 
-                database.withTransaction {
-                    evidenciaDao.eliminarEvidencia(evidencia)
+            val respuesta = RetrofitClient.api.eliminarEvidencia(
+                evidencia.id
+            )
 
-                    val probadoresActuales = probadorDao.obtenerProbadores()
+            if (respuesta.isSuccessful) {
 
-                    probadoresActuales
-                        .filter { it.fotoEvidencia == ruta }
-                        .forEach { probador ->
-                            probadorDao.guardarProbador(
-                                probador.copy(fotoEvidencia = null)
-                            )
-                        }
-                }
+                evidencias.removeAll { it.id == evidencia.id }
 
-                val restantes = evidenciaDao.obtenerEvidencias()
-                val probadoresActuales = probadorDao.obtenerProbadores()
+                fotos.remove(ruta)
 
-                val fotoEnUso = restantes.any { it.rutaFoto == ruta } ||
-                        probadoresActuales.any { it.fotoEvidencia == ruta }
+                probarRetrofit()
 
-                if (!fotoEnUso) {
-                    storage.eliminarFoto(ruta)
-                }
-
-                withContext(Dispatchers.Main) {
-                    evidencias.clear()
-                    evidencias.addAll(restantes)
-
-                    probadores.clear()
-                    probadores.addAll(probadoresActuales)
-                }
+                Log.d("RETROFIT", "Evidencia eliminada: ${evidencia.id}")
 
                 true
+
+            } else {
+                Log.e("RETROFIT", "Error HTTP: ${respuesta.code()}")
+                false
             }
+
         } catch (e: Exception) {
+            Log.e("RETROFIT", "Error al eliminar evidencia", e)
             false
         }
     }
@@ -323,62 +308,126 @@ class ProbadorViewModel(
         val probador = probadores.find { it.id == id }
         val ruta = probador?.fotoEvidencia ?: return null
 
-        return storage.obtenerFoto(ruta)
+        return obtenerFotoHistorial(ruta)
     }
 
     fun obtenerFotoHistorial(ruta: String): Bitmap? {
-        return storage.obtenerFoto(ruta)
+
+        fotos[ruta]?.let { return it }
+
+        if (!ruta.startsWith("/uploads/")) {
+            return storage.obtenerFoto(ruta)
+        }
+
+        if (fotosDescargando.add(ruta)) {
+            viewModelScope.launch {
+                try {
+                    val imagen = withContext(Dispatchers.IO) {
+
+                        val direccion =
+                            RetrofitClient.BASE_URL.trimEnd('/') + ruta
+
+                        val conexion = URL(direccion).openConnection()
+
+                        conexion.connectTimeout = 10000
+                        conexion.readTimeout = 10000
+
+                        conexion.getInputStream().use {
+                            BitmapFactory.decodeStream(it)
+                        }
+                    }
+
+                    if (imagen != null) {
+                        fotos[ruta] = imagen
+                    }
+
+                } catch (e: Exception) {
+                    Log.e("RETROFIT", "Error al descargar foto", e)
+                } finally {
+                    fotosDescargando.remove(ruta)
+                }
+            }
+        }
+
+        return null
     }
 
+    // POST - Agregar probador en MariaDB
     fun agregarProbador() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                val nuevoNumero = (probadores.maxOfOrNull { it.numero } ?: 0) + 1
-                // Aquí mantienes la misma lógica que ya usas para asignar el id
-                val nuevoId = (probadores.maxOfOrNull { it.id } ?: 0) + 1
+            try {
+                val nuevoProbador = RetrofitClient.api.agregarProbador()
 
-                val nuevoProbador = Probador(
-                    id = nuevoId,
-                    numero = nuevoNumero,
-                    estado = "Disponible"
-                )
+                probadores.add(nuevoProbador)
 
-                probadorDao.guardarProbador(nuevoProbador)
+                Log.d("RETROFIT", "Probador agregado: $nuevoProbador")
 
-                // Usas directamente nuevoProbador.id
-                historialDao.insertar(
-                    HistorialEstadoProbador(
-                        idProbador = nuevoProbador.id,
-                        numeroProbador = nuevoProbador.numero,
-                        estado = nuevoProbador.estado,
-                        fechaInicio = System.currentTimeMillis(),
-                        fechaFin = null
-                    )
-                )
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al agregar probador", e)
             }
-            cargarDatos()
         }
     }
 
+    // DELETE - Eliminar probador
     fun eliminarProbador(id: Int) {
-        if (cargando) return
+        viewModelScope.launch {
+            try {
+                val respuesta = RetrofitClient.api.eliminarProbador(id)
 
-        val probador = probadores.find {
-            it.id == id
-        } ?: return
+                if (respuesta.isSuccessful) {
+                    probadores.removeAll { it.id == id }
 
-        probadores.remove(probador)
+                    Log.d("RETROFIT", "Probador eliminado: $id")
+                } else {
+                    Log.e("RETROFIT", "Error HTTP: ${respuesta.code()}")
+                }
 
-        viewModelScope.launch(Dispatchers.IO) {
-            probadorDao.eliminarProbador(probador)
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al eliminar probador", e)
+            }
         }
     }
 
+    // GET - Consultar historial del probador
     fun cargarHistorialProbador(idProbador: Int) {
         viewModelScope.launch {
-            historialSeleccionado = withContext(Dispatchers.IO) {
-                historialDao.obtenerPorProbador(idProbador)
+            historialSeleccionado = emptyList()
+
+            try {
+                historialSeleccionado = RetrofitClient.api.obtenerHistorial(
+                    idProbador
+                )
+
+                Log.d("RETROFIT", "Historial: $historialSeleccionado")
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al obtener historial", e)
+            }
+        }
+    }
+
+    // GET - Cargar probadores y evidencias
+    fun probarRetrofit() {
+        viewModelScope.launch {
+            try {
+                val resultado = RetrofitClient.api.obtenerProbadores()
+
+                probadores.clear()
+                probadores.addAll(resultado)
+
+                val listaEvidencias =
+                    RetrofitClient.api.obtenerEvidencias()
+
+                evidencias.clear()
+                evidencias.addAll(listaEvidencias)
+
+                Log.d("RETROFIT", "Probadores recibidos: $resultado")
+                Log.d("RETROFIT", "Evidencias: $listaEvidencias")
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error de conexión", e)
             }
         }
     }
 }
+

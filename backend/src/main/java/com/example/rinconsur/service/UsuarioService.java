@@ -41,4 +41,40 @@ public class UsuarioService {
     public List<Usuario> obtenerTodos() {
         return usuarioRepository.findAll();
     }
+
+    // Actualizar usuario
+@Transactional
+public Usuario actualizar(Integer id, Usuario datos) {
+
+    Usuario usuario = usuarioRepository.findById(id)
+            .orElseThrow(() ->
+                    new IllegalArgumentException("Usuario no encontrado"));
+
+    if (!usuario.getCorreo().equals(datos.getCorreo())
+            && usuarioRepository.existsByCorreo(datos.getCorreo())) {
+        throw new IllegalArgumentException("El correo ya está registrado");
+    }
+
+    usuario.setNombre(datos.getNombre());
+    usuario.setCorreo(datos.getCorreo());
+    usuario.setRol(datos.getRol());
+
+    if (datos.getPassword() != null
+            && !datos.getPassword().isBlank()) {
+        usuario.setPassword(datos.getPassword());
+    }
+
+    return usuarioRepository.save(usuario);
+}
+
+// Eliminar usuario
+@Transactional
+public void eliminar(Integer id) {
+
+    if (!usuarioRepository.existsById(id)) {
+        throw new IllegalArgumentException("Usuario no encontrado");
+    }
+
+    usuarioRepository.deleteById(id);
+}
 }

@@ -77,6 +77,26 @@ public class ProbadorController {
         return ResponseEntity.ok(probadorService.obtenerTodasLasEvidencias());
     }
 
+    // DELETE - Eliminar evidencia fotográfica
+@DeleteMapping("/evidencias/{id}")
+public ResponseEntity<?> eliminarEvidencia(
+        @PathVariable Long id) {
+
+    try {
+        probadorService.eliminarEvidencia(id);
+
+        return ResponseEntity.noContent().build();
+
+    } catch (IllegalArgumentException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", e.getMessage()));
+
+    } catch (IOException e) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "Error al eliminar la imagen"));
+    }
+}
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> eliminarProbador(@PathVariable Integer id) {
         try {

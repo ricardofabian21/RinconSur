@@ -1,8 +1,14 @@
+
 package com.example.rinconsur
 
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
@@ -95,11 +101,38 @@ class MainActivity : ComponentActivity() {
                 var usuarioEditar by remember { mutableStateOf<Usuario?>(null) }
                 var volverGaleria by remember { mutableStateOf("Admin") }
 
+                // PERMISO DE RED LOCAL PARA RETROFIT
+                val permisoRedLocal = "android.permission.ACCESS_LOCAL_NETWORK"
+
+                val solicitarPermisoRed = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { concedido ->
+                    if (concedido) {
+                        probadorViewModel.probarRetrofit()
+                    }
+                }
+
+                LaunchedEffect(Unit) {
+                    if (Build.VERSION.SDK_INT >= 37) {
+                        if (ContextCompat.checkSelfPermission(
+                                this@MainActivity,
+                                permisoRedLocal
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            probadorViewModel.probarRetrofit()
+                        } else {
+                            solicitarPermisoRed.launch(permisoRedLocal)
+                        }
+                    } else {
+                        probadorViewModel.probarRetrofit()
+                    }
+                }
+
                 // ANIMACIÓN DE TRANSICIÓN DE PANTALLAS
                 AnimatedContent(
                     targetState = pantalla,
                     transitionSpec = {
-                        // Si volvemos hacia Login o presionamos Volver
+
                         val esVolver = targetState == "Login" ||
                                 (initialState == "Galeria" && (targetState == "Admin" || targetState == "Personal")) ||
                                 (initialState == "ProbadoresAdmin" && targetState == "Admin") ||

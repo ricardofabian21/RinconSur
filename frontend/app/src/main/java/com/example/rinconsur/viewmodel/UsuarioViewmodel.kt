@@ -6,9 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rinconsur.database.UsuarioDao
 import com.example.rinconsur.model.Usuario
-import kotlinx.coroutines.Dispatchers
+import com.example.rinconsur.api.RetrofitClient
+import com.example.rinconsur.api.LoginRequest
+import com.example.rinconsur.api.UsuarioResponse
+import com.example.rinconsur.api.RegistroRequest
+import android.util.Log
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class UsuarioViewModel(
     private val usuarioDao: UsuarioDao
@@ -16,64 +19,154 @@ class UsuarioViewModel(
 
     val usuarios = mutableStateListOf<Usuario>()
 
-    init {
-        cargarUsuarios()
+
+    private fun convertirUsuario(datos: UsuarioResponse): Usuario {
+        return Usuario(
+            id = datos.id,
+            nombre = datos.nombre,
+            correo = datos.correo,
+            contrasena = "",
+            rol = when (datos.rol) {
+                "ADMIN" -> "Administrador"
+                "PERSONAL" -> "Personal"
+                else -> datos.rol
+            }
+        )
     }
 
+    // GET - Obtener usuarios desde MariaDB
     fun cargarUsuarios() {
         viewModelScope.launch {
-            val lista = withContext(Dispatchers.IO) {
-                usuarioDao.obtenerUsuarios()
+            try {
+                val lista = RetrofitClient.api.obtenerUsuarios()
+
+                usuarios.clear()
+                usuarios.addAll(lista.map { convertirUsuario(it) })
+
+                Log.d("RETROFIT", "Usuarios recibidos: ${usuarios.size}")
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al cargar usuarios", e)
             }
-            usuarios.clear()
-            usuarios.addAll(lista)
         }
     }
 
+    // POST - Agregar usuario desde administración
     fun agregarUsuario(usuario: Usuario) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                usuarioDao.agregarUsuario(usuario)
+            try {
+                val respuesta = RetrofitClient.api.registrarUsuario(
+                    RegistroRequest(
+                        nombre = usuario.nombre.trim(),
+                        correo = usuario.correo.trim().lowercase(),
+                        password = usuario.contrasena,
+                        rol = if (usuario.rol == "Administrador") {
+                            "ADMIN"
+                        } else {
+                            "PERSONAL"
+                        }
+                    )
+                )
+
+                if (respuesta.isSuccessful) {
+                    cargarUsuarios()
+                    Log.d("RETROFIT", "Usuario agregado correctamente")
+                } else {
+                    Log.e("RETROFIT", "Error HTTP: ${respuesta.code()}")
+                }
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al agregar usuario", e)
             }
-            cargarUsuarios()
         }
     }
 
+    // PUT - Actualizar usuario en MariaDB
     fun actualizarUsuario(usuario: Usuario) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                usuarioDao.actualizarUsuario(usuario)
+            try {
+                val respuesta = RetrofitClient.api.actualizarUsuario(
+                    usuario.id,
+                    RegistroRequest(
+                        nombre = usuario.nombre.trim(),
+                        correo = usuario.correo.trim().lowercase(),
+                        password = usuario.contrasena,
+                        rol = if (usuario.rol == "Administrador") {
+                            "ADMIN"
+                        } else {
+                            "PERSONAL"
+                        }
+                    )
+                )
+
+                if (respuesta.isSuccessful) {
+                    cargarUsuarios()
+                    Log.d("RETROFIT", "Usuario actualizado correctamente")
+                } else {
+                    Log.e("RETROFIT", "Error HTTP: ${respuesta.code()}")
+                }
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al actualizar usuario", e)
             }
-            cargarUsuarios()
         }
     }
-
+    // DELETE - Eliminar usuario de MariaDB
     fun eliminarUsuario(id: Int) {
         viewModelScope.launch {
-            val usuario = usuarios.find { it.id == id }
+            try {
+                val respuesta = RetrofitClient.api.eliminarUsuario(id)
 
-            if (usuario != null) {
-                withContext(Dispatchers.IO) {
-                    usuarioDao.eliminarUsuario(usuario)
+                if (respuesta.isSuccessful) {
+                    usuarios.removeAll { it.id == id }
+
+                    Log.d("RETROFIT", "Usuario eliminado: $id")
+                } else {
+                    Log.e("RETROFIT", "Error HTTP: ${respuesta.code()}")
                 }
-                cargarUsuarios()
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al eliminar usuario", e)
             }
         }
     }
 
+    // POST - Iniciar sesión mediante el Backend
     fun iniciarSesion(
         correo: String,
         contrasena: String,
         onResultado: (Usuario?) -> Unit
     ) {
         viewModelScope.launch {
-            val usuario = withContext(Dispatchers.IO) {
-                usuarioDao.iniciarSesion(correo, contrasena)
+            try {
+                val respuesta = RetrofitClient.api.login(
+                    LoginRequest(
+                        correo.trim().lowercase(),
+                        contrasena
+                    )
+                )
+
+                val datos = respuesta.body()
+
+                if (respuesta.isSuccessful && datos != null) {
+                    val usuario = convertirUsuario(datos)
+
+                    Log.d("RETROFIT", "Login exitoso: ${usuario.rol}")
+
+                    cargarUsuarios()
+                    onResultado(usuario)
+                } else {
+                    onResultado(null)
+                }
+
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al iniciar sesión", e)
+                onResultado(null)
             }
-            onResultado(usuario)
         }
     }
 
+    // POST - Registrar usuario en MariaDB
     fun registrarUsuario(
         nombre: String,
         correo: String,
@@ -81,32 +174,28 @@ class UsuarioViewModel(
         onResultado: (Boolean) -> Unit
     ) {
         viewModelScope.launch {
-            val registrado = withContext(Dispatchers.IO) {
-                val correoLimpio = correo.trim().lowercase()
-
-                val usuarioExistente =
-                    usuarioDao.buscarPorCorreo(correoLimpio)
-
-                if (usuarioExistente != null) {
-                    false
-                } else {
-                    val nuevoUsuario = Usuario(
+            try {
+                val respuesta = RetrofitClient.api.registrarUsuario(
+                    RegistroRequest(
                         nombre = nombre.trim(),
-                        correo = correoLimpio,
-                        contrasena = contrasena,
-                        rol = "Personal"
+                        correo = correo.trim().lowercase(),
+                        password = contrasena,
+                        rol = "PERSONAL"
                     )
+                )
 
-                    usuarioDao.agregarUsuario(nuevoUsuario)
-                    true
+                if (respuesta.isSuccessful) {
+                    cargarUsuarios()
+                    Log.d("RETROFIT", "Usuario registrado correctamente")
+                    onResultado(true)
+                } else {
+                    onResultado(false)
                 }
-            }
 
-            if (registrado) {
-                cargarUsuarios()
+            } catch (e: Exception) {
+                Log.e("RETROFIT", "Error al registrar usuario", e)
+                onResultado(false)
             }
-
-            onResultado(registrado)
         }
     }
 }

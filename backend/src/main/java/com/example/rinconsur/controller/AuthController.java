@@ -48,5 +48,43 @@ public class AuthController {
         usuarios.forEach(u -> u.setPassword(null));
         return ResponseEntity.ok(usuarios);
     }
+
+    // PUT - Actualizar usuario
+@PutMapping("/usuarios/{id}")
+public ResponseEntity<?> actualizarUsuario(
+        @PathVariable Integer id,
+        @RequestBody Usuario datos) {
+
+    try {
+        Usuario actualizado = usuarioService.actualizar(id, datos);
+
+        return ResponseEntity.ok(Map.of(
+                "id", actualizado.getId(),
+                "nombre", actualizado.getNombre(),
+                "correo", actualizado.getCorreo(),
+                "rol", actualizado.getRol()
+        ));
+
+    } catch (IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", e.getMessage()));
+    }
+}
+
+// DELETE - Eliminar usuario
+@DeleteMapping("/usuarios/{id}")
+public ResponseEntity<?> eliminarUsuario(
+        @PathVariable Integer id) {
+
+    try {
+        usuarioService.eliminar(id);
+        return ResponseEntity.noContent().build();
+
+    } catch (IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", e.getMessage()));
+    }
+ }
+
 }
 
