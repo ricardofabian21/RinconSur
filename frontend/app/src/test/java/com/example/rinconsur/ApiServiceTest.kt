@@ -8,6 +8,7 @@ import com.example.rinconsur.api.UsuarioResponse
 import com.example.rinconsur.model.Evidencia
 import com.example.rinconsur.model.HistorialEstadoProbador
 import com.example.rinconsur.model.Probador
+import com.example.rinconsur.model.ReporteProbador
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType
 import okhttp3.MultipartBody
@@ -27,7 +28,6 @@ class ApiServiceTest {
 
     private lateinit var apiFake: ApiService
 
-    // Simular un ResponseBody vacío
     private fun emptyResponseBody(): ResponseBody = object : ResponseBody() {
         override fun contentType(): MediaType? = null
         override fun contentLength(): Long = 0L
@@ -75,7 +75,7 @@ class ApiServiceTest {
             return actualizado
         }
 
-        // Métodos restantes de la interfaz requeridos por compilación
+
         override suspend fun obtenerProbadores(): List<Probador> = probadores
         override suspend fun agregarProbador(): Probador = TODO("No usado en este test")
         override suspend fun eliminarProbador(id: Int): Response<Unit> = TODO("No usado en este test")
@@ -87,6 +87,7 @@ class ApiServiceTest {
         override suspend fun registrarUsuario(datos: RegistroRequest): Response<UsuarioResponse> = TODO("No usado en este test")
         override suspend fun actualizarUsuario(id: Int, datos: RegistroRequest): Response<UsuarioResponse> = TODO("No usado en este test")
         override suspend fun eliminarUsuario(id: Int): Response<Unit> = TODO("No usado en este test")
+        override suspend fun obtenerReportes(): List<ReporteProbador> {TODO("Not usado en este test")}
     }
 
     @Before
@@ -94,9 +95,6 @@ class ApiServiceTest {
         apiFake = FakeApiService(emptyResponseBody())
     }
 
-
-
-    // PRUEBAS DE LOGIN
 
     @Test
     fun login_credencialesValidas_devuelveExito() = runTest {
@@ -116,8 +114,6 @@ class ApiServiceTest {
     }
 
 
-
-    // PRUEBAS DE CAMBIO DE ESTADO
 
     @Test
     fun cambiarEstado_probadorExistente_actualizaAEstadoOcupado() = runTest {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.People
@@ -28,6 +29,7 @@ fun AdminScreen(
     probadorViewModel: ProbadorViewModel,
     onCerrarSesion: () -> Unit,
     onGestionarUsuarios: () -> Unit,
+    onVerReportes: () -> Unit,
     onGestionarProbadores: () -> Unit,
     onVerGaleria: () -> Unit
 ) {
@@ -97,14 +99,14 @@ fun AdminScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Header del total
+
             Text(
                 text = "Resumen de Probadores (${probadores.size} totales)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
 
-            // Cuadrícula de Métricas KPI
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -149,7 +151,7 @@ fun AdminScreen(
                 )
             }
 
-            // Sección Ocupaciones Más Largas
+
             Text(
                 text = "Probadores con Mayor Ocupación",
                 style = MaterialTheme.typography.titleMedium,
@@ -217,14 +219,14 @@ fun AdminScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Sección Acciones de Administración
+
             Text(
                 text = "Acciones de Administración",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
 
-            // Botón Principal de Admin: Gestionar Usuarios (SQLite)
+
             Button(
                 onClick = onGestionarUsuarios,
                 modifier = Modifier
@@ -236,7 +238,7 @@ fun AdminScreen(
                 Text("GESTIONAR USUARIOS")
             }
 
-            // Botón Secundario 1: Gestionar Probadores
+
             OutlinedButton(
                 onClick = onGestionarProbadores,
                 modifier = Modifier
@@ -248,7 +250,19 @@ fun AdminScreen(
                 Text("GESTIONAR PROBADORES")
             }
 
-            // Botón Secundario 2: Galería de Evidencias
+
+            OutlinedButton(
+                onClick = onVerReportes,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Icon(imageVector = Icons.Default.Assessment, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("REPORTES DE USO")
+            }
+
+
             OutlinedButton(
                 onClick = onVerGaleria,
                 modifier = Modifier

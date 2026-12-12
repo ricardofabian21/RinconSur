@@ -34,7 +34,7 @@ class UsuarioViewModel(
         )
     }
 
-    // GET - Obtener usuarios desde MariaDB
+
     fun cargarUsuarios() {
         viewModelScope.launch {
             try {
@@ -51,7 +51,7 @@ class UsuarioViewModel(
         }
     }
 
-    // POST - Agregar usuario desde administración
+
     fun agregarUsuario(usuario: Usuario) {
         viewModelScope.launch {
             try {
@@ -81,7 +81,7 @@ class UsuarioViewModel(
         }
     }
 
-    // PUT - Actualizar usuario en MariaDB
+
     fun actualizarUsuario(usuario: Usuario) {
         viewModelScope.launch {
             try {
@@ -111,7 +111,7 @@ class UsuarioViewModel(
             }
         }
     }
-    // DELETE - Eliminar usuario de MariaDB
+
     fun eliminarUsuario(id: Int) {
         viewModelScope.launch {
             try {
@@ -131,7 +131,7 @@ class UsuarioViewModel(
         }
     }
 
-    // POST - Iniciar sesión mediante el Backend
+
     fun iniciarSesion(
         correo: String,
         contrasena: String,
@@ -166,7 +166,7 @@ class UsuarioViewModel(
         }
     }
 
-    // POST - Registrar usuario en MariaDB
+
     fun registrarUsuario(
         nombre: String,
         correo: String,

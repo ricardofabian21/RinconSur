@@ -3,6 +3,7 @@ package com.example.rinconsur.api
 import com.example.rinconsur.model.Probador
 import com.example.rinconsur.model.HistorialEstadoProbador
 import com.example.rinconsur.model.Evidencia
+import com.example.rinconsur.model.ReporteProbador
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -98,5 +99,8 @@ interface ApiService {
     suspend fun eliminarUsuario(
         @Path("id") id: Int
     ): Response<Unit>
+
+    @GET("api/probadores/reportes")
+    suspend fun obtenerReportes(): List<ReporteProbador>
 
 }

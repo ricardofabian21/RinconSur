@@ -95,7 +95,7 @@ fun UsuariosScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                // Avatar con Icono según el Rol
+
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (esAdmin) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
@@ -110,7 +110,7 @@ fun UsuariosScreen(
                                     }
                                 }
 
-                                // Información del Usuario
+
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -127,7 +127,7 @@ fun UsuariosScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
 
-                                    // Badge de Rol
+
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
                                         color = if (esAdmin) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant
@@ -142,7 +142,7 @@ fun UsuariosScreen(
                                     }
                                 }
 
-                                // Botones de Acción
+
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -172,7 +172,7 @@ fun UsuariosScreen(
         }
     }
 
-    // Modal de Confirmación de Eliminación
+
     if (usuarioEliminar != null) {
         AlertDialog(
             onDismissRequest = { usuarioEliminar = null },

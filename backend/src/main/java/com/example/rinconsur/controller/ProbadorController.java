@@ -1,6 +1,7 @@
 package com.example.rinconsur.controller;
 
 import com.example.rinconsur.dto.CambioEstadoRequest;
+import com.example.rinconsur.dto.ReporteProbadorDTO;
 import com.example.rinconsur.model.Evidencia;
 import com.example.rinconsur.model.HistorialEstado;
 import com.example.rinconsur.model.Probador;
@@ -105,5 +106,10 @@ public ResponseEntity<?> eliminarEvidencia(
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
+    }
+
+    @GetMapping("/reportes")
+    public ResponseEntity<List<ReporteProbadorDTO>> obtenerReportes() {
+        return ResponseEntity.ok(probadorService.generarReportes());
     }
 }

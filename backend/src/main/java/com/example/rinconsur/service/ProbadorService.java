@@ -1,5 +1,6 @@
 package com.example.rinconsur.service;
 
+import com.example.rinconsur.dto.ReporteProbadorDTO;
 import com.example.rinconsur.model.Evidencia;
 import com.example.rinconsur.model.HistorialEstado;
 import com.example.rinconsur.model.Probador;
@@ -18,7 +19,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -170,4 +173,47 @@ public void eliminarEvidencia(Long id) throws IOException {
         evidenciaRepository.deleteByIdProbador(idProbador);
         probadorRepository.deleteById(idProbador);
     }
+
+    public List<ReporteProbadorDTO> generarReportes() {
+    List<Probador> probadores = probadorRepository.findAll();
+    List<Evidencia> todasLasEvidencias = evidenciaRepository.findAll();
+    long ahora = System.currentTimeMillis();
+
+    return probadores.stream().map(probador -> {
+        List<HistorialEstado> historial = historialEstadoRepository.findByIdProbadorOrderByFechaInicioDesc(probador.getId());
+
+
+        Map<String, Long> conteoEstados = historial.stream()
+            .filter(h -> h.getEstado() != null && !h.getEstado().equalsIgnoreCase("Disponible"))
+            .collect(Collectors.groupingBy(
+                HistorialEstado::getEstado,
+                Collectors.counting()
+            ));
+
+
+        long milisegundosOcupado = historial.stream()
+            .filter(h -> "Ocupado".equalsIgnoreCase(h.getEstado()) && h.getFechaInicio() != null)
+            .mapToLong(h -> {
+                long fin = (h.getFechaFin() != null) ? h.getFechaFin() : ahora;
+                return Math.max(0L, fin - h.getFechaInicio());
+            })
+            .sum();
+
+        long minutosOcupado = milisegundosOcupado / (1000 * 60);
+
+        // 3. Contar evidencias asociadas a este probador
+        long totalEvidencias = todasLasEvidencias.stream()
+            .filter(e -> e.getIdProbador() != null && e.getIdProbador().equals(probador.getId()))
+            .count();
+
+        return new ReporteProbadorDTO(
+            probador.getId(),
+            probador.getNumero(),
+            probador.getEstado(),
+            conteoEstados,
+            minutosOcupado,
+            totalEvidencias
+        );
+    }).toList();
+}
 }

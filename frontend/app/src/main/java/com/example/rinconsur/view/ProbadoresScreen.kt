@@ -60,11 +60,11 @@ fun ProbadoresScreen(
     var probadorFotografiado by remember { mutableStateOf<Int?>(null) }
     var probadorPendiente by remember { mutableStateOf<Int?>(null) }
 
-    // Estados para controlar el modal del historial
+
     var probadorHistorialAbierto by remember { mutableStateOf<Int?>(null) }
     var numeroProbadorHistorial by remember { mutableIntStateOf(0) }
 
-    // Launcher de Cámara
+
     val camaraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { imagen ->
@@ -75,7 +75,7 @@ fun ProbadoresScreen(
         probadorPendiente = null
     }
 
-    // Launcher para solicitar Permiso de Cámara
+
     val permisoCamaraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { esConcedido ->
@@ -91,7 +91,7 @@ fun ProbadoresScreen(
         }
     }
 
-    // Launcher para Galería
+
     val galeriaLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -158,12 +158,12 @@ fun ProbadoresScreen(
         ) {
             items(
                 items = probadorViewModel.probadores,
-                key = { it.id } // KEY indispensable para animar elementos de la lista
+                key = { it.id }
             ) { probador ->
                 ElevatedCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateItem( // ANIMACIÓN DE REORDENAMIENTO Y ELIMINACIÓN DE TARJETAS
+                        .animateItem(
                             fadeInSpec = tween(durationMillis = 300),
                             fadeOutSpec = tween(durationMillis = 300),
                             placementSpec = tween(durationMillis = 350)
@@ -176,7 +176,7 @@ fun ProbadoresScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Header con número de probador, botón de historial y Badge Animado de Estado
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,11 +203,11 @@ fun ProbadoresScreen(
                                 }
                             }
 
-                            // Badge con animación de transición de colores
+
                             EstadoBadge(estado = probador.estado)
                         }
 
-                        // Contador de Tiempo con animación de entrada y salida
+
                         AnimatedVisibility(
                             visible = probador.estado == "Ocupado" && probador.inicioOcupacion != null,
                             enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
@@ -237,7 +237,7 @@ fun ProbadoresScreen(
 
                         Divider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                        // Captura de Evidencias
+
                         Text(
                             text = "Evidencia de Ropa / Estado",
                             style = MaterialTheme.typography.labelMedium,
@@ -248,7 +248,7 @@ fun ProbadoresScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Botón Cámara
+
                             OutlinedButton(
                                 onClick = {
                                     fotografia = null
@@ -273,7 +273,7 @@ fun ProbadoresScreen(
                                 Text("Cámara")
                             }
 
-                            // Botón Galería
+
                             OutlinedButton(
                                 onClick = {
                                     fotografia = null
@@ -289,7 +289,7 @@ fun ProbadoresScreen(
                             }
                         }
 
-                        // Vista Previa desplegable con animación suave
+
                         AnimatedVisibility(
                             visible = probadorFotografiado == probador.id && fotografia != null,
                             enter = expandVertically(
@@ -352,7 +352,7 @@ fun ProbadoresScreen(
                             }
                         }
 
-                        // Muestra de evidencia guardada
+
                         if (!probador.fotoEvidencia.isNullOrEmpty()) {
                             val evidenciaBitmap = remember(probador.fotoEvidencia) {
                                 probadorViewModel.obtenerEvidencia(probador.id)
@@ -383,7 +383,7 @@ fun ProbadoresScreen(
                             }
                         }
 
-                        // Opciones de Administrador
+
                         if (esAdministrador) {
                             Divider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -445,7 +445,7 @@ fun ProbadoresScreen(
             }
         }
 
-        // Modal Bottom Sheet para mostrar el Historial de Estados del Probador
+
         if (probadorHistorialAbierto != null) {
             ModalBottomSheet(
                 onDismissRequest = { probadorHistorialAbierto = null }

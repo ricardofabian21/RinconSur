@@ -89,7 +89,7 @@ fun FormularioUsuarioScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    // Campo Nombre
+
                     OutlinedTextField(
                         value = nombre,
                         onValueChange = {
@@ -104,7 +104,7 @@ fun FormularioUsuarioScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // Campo Correo
+
                     OutlinedTextField(
                         value = correo,
                         onValueChange = {
@@ -120,7 +120,7 @@ fun FormularioUsuarioScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // Campo Contraseña
+
                     OutlinedTextField(
                         value = contrasena,
                         onValueChange = {
@@ -147,7 +147,7 @@ fun FormularioUsuarioScreen(
 
                     Divider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Selección de Rol
+
                     Text(
                         text = "Rol del Usuario",
                         style = MaterialTheme.typography.labelLarge,
@@ -181,7 +181,7 @@ fun FormularioUsuarioScreen(
                 }
             }
 
-            // Alerta de Error
+
             AnimatedVisibility(visible = error.isNotEmpty()) {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -207,7 +207,7 @@ fun FormularioUsuarioScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Botones de Acción
+
             Button(
                 onClick = {
                     if (nombre.isBlank() || correo.isBlank() || contrasena.isBlank()) {

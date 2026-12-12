@@ -77,14 +77,14 @@ fun PersonalScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Header del total
+
             Text(
                 text = "Resumen de Probadores (${probadores.size} totales)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
 
-            // Cuadrícula de Métricas
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -129,7 +129,7 @@ fun PersonalScreen(
                 )
             }
 
-            // Sección Ocupaciones Más Largas
+
             Text(
                 text = "Probadores con Mayor Ocupación",
                 style = MaterialTheme.typography.titleMedium,
@@ -197,7 +197,7 @@ fun PersonalScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Botones de Acción
+
             Button(
                 onClick = onVerProbadores,
                 modifier = Modifier

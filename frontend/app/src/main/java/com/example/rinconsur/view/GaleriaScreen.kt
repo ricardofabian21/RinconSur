@@ -78,7 +78,7 @@ fun GaleriaScreen(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
-            // Banner de Error
+
             AnimatedVisibility(visible = mensajeError) {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -104,7 +104,7 @@ fun GaleriaScreen(
             }
 
             if (evidenciasOrdenadas.isEmpty()) {
-                // Estado Vacío
+
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -140,7 +140,7 @@ fun GaleriaScreen(
                         ElevatedCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .animateItem( // <-- ANIMACIÓN DE REORDENAMIENTO
+                                .animateItem(
                                     fadeInSpec = tween(durationMillis = 300),
                                     fadeOutSpec = tween(durationMillis = 300),
                                     placementSpec = tween(durationMillis = 350)
@@ -153,7 +153,7 @@ fun GaleriaScreen(
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Header: Probador + Marca de tiempo
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -201,7 +201,7 @@ fun GaleriaScreen(
                                     }
                                 }
 
-                                // Carga y Renderizado Seguro de la Imagen (Sin NPEs)
+
                                 val fotografia = remember(evidencia.rutaFoto) {
                                     probadorViewModel.obtenerFotoHistorial(evidencia.rutaFoto)
                                 }
@@ -234,7 +234,7 @@ fun GaleriaScreen(
                                     }
                                 }
 
-                                // Opción de Eliminación (Solo Admin)
+
                                 if (esAdministrador) {
                                     OutlinedButton(
                                         onClick = {
@@ -266,7 +266,7 @@ fun GaleriaScreen(
         }
     }
 
-    // Modal de Confirmación
+
     if (evidenciaEliminar != null) {
         AlertDialog(
             onDismissRequest = {

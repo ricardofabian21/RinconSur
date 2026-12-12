@@ -19,9 +19,11 @@ import com.example.rinconsur.model.HistorialEstadoProbador
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import com.example.rinconsur.api.ApiService
 import com.example.rinconsur.database.AppDatabase
 import com.example.rinconsur.model.Evidencia
 import com.example.rinconsur.model.Probador
+import com.example.rinconsur.model.ReporteProbador
 import com.example.rinconsur.storage.ProbadorStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,8 +45,18 @@ class ProbadorViewModel(
 
     val probadores = mutableStateListOf<Probador>()
     val evidencias = mutableStateListOf<Evidencia>()
+
     private val fotos = mutableStateMapOf<String, Bitmap>()
     private val fotosDescargando = mutableSetOf<String>()
+
+    var reportes by mutableStateOf<List<ReporteProbador>>(emptyList())
+        private set
+
+    var cargandoReportes by mutableStateOf(false)
+        private set
+
+    var errorReportes by mutableStateOf<String?>(null)
+        private set
 
     var historialSeleccionado by mutableStateOf<List<HistorialEstadoProbador>>(emptyList())
         private set
@@ -112,7 +124,6 @@ class ProbadorViewModel(
             val listaProbadores = probadorDao.obtenerProbadores()
             val listaEvidencias = evidenciaDao.obtenerEvidencias()
 
-            // Asegura que cada probador existente o precargado tenga al menos su estado inicial en historial_estados
             val ahora = System.currentTimeMillis()
             listaProbadores.forEach { probador ->
                 if (historialDao.obtenerPorProbador(probador.id).isEmpty()) {
@@ -190,7 +201,7 @@ class ProbadorViewModel(
         )
     }
 
-    // PUT - Cambiar estado del probador
+
     fun cambiarEstado(id: Int, nuevoEstado: String) {
 
         val probadorActual = probadores.find { it.id == id } ?: return
@@ -218,7 +229,7 @@ class ProbadorViewModel(
         }
     }
 
-    // POST - Guardar evidencia fotográfica
+
     fun guardarEvidencia(id: Int, imagen: Bitmap?) {
 
         if (imagen == null || imagen.isRecycled) return
@@ -267,7 +278,7 @@ class ProbadorViewModel(
             }
         }
     }
-    // DELETE - Eliminar evidencia del Backend
+
     suspend fun eliminarEvidencia(ruta: String): Boolean {
 
         val evidencia = evidencias.find {
@@ -351,7 +362,7 @@ class ProbadorViewModel(
         return null
     }
 
-    // POST - Agregar probador en MariaDB
+
     fun agregarProbador() {
         viewModelScope.launch {
             try {
@@ -367,7 +378,7 @@ class ProbadorViewModel(
         }
     }
 
-    // DELETE - Eliminar probador
+
     fun eliminarProbador(id: Int) {
         viewModelScope.launch {
             try {
@@ -387,7 +398,7 @@ class ProbadorViewModel(
         }
     }
 
-    // GET - Consultar historial del probador
+
     fun cargarHistorialProbador(idProbador: Int) {
         viewModelScope.launch {
             historialSeleccionado = emptyList()
@@ -405,7 +416,6 @@ class ProbadorViewModel(
         }
     }
 
-    // GET - Cargar probadores y evidencias
     fun probarRetrofit() {
         viewModelScope.launch {
             try {
@@ -428,5 +438,21 @@ class ProbadorViewModel(
             }
         }
     }
+
+    fun cargarReportes() {
+        viewModelScope.launch {
+            cargandoReportes = true
+            errorReportes = null
+            try {
+                reportes = RetrofitClient.api.obtenerReportes()
+            } catch (e: Exception) {
+                errorReportes = "Error al cargar reportes: ${e.message}"
+                e.printStackTrace()
+            } finally {
+                cargandoReportes = false
+            }
+        }
+    }
+
 }
 

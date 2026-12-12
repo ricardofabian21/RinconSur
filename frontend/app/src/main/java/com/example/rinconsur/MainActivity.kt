@@ -1,4 +1,3 @@
-
 package com.example.rinconsur
 
 import android.os.Bundle
@@ -101,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 var usuarioEditar by remember { mutableStateOf<Usuario?>(null) }
                 var volverGaleria by remember { mutableStateOf("Admin") }
 
-                // PERMISO DE RED LOCAL PARA RETROFIT
+
                 val permisoRedLocal = "android.permission.ACCESS_LOCAL_NETWORK"
 
                 val solicitarPermisoRed = rememberLauncherForActivityResult(
@@ -128,7 +127,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // ANIMACIÓN DE TRANSICIÓN DE PANTALLAS
+
                 AnimatedContent(
                     targetState = pantalla,
                     transitionSpec = {
@@ -136,6 +135,7 @@ class MainActivity : ComponentActivity() {
                         val esVolver = targetState == "Login" ||
                                 (initialState == "Galeria" && (targetState == "Admin" || targetState == "Personal")) ||
                                 (initialState == "ProbadoresAdmin" && targetState == "Admin") ||
+                                (initialState == "ReportesProbadores" && targetState == "Admin") ||
                                 (initialState == "ProbadoresPersonal" && targetState == "Personal") ||
                                 (initialState == "Usuarios" && targetState == "Admin") ||
                                 (initialState == "Formulario" && targetState == "Usuarios") ||
@@ -186,6 +186,9 @@ class MainActivity : ComponentActivity() {
                             onGestionarProbadores = {
                                 pantalla = "ProbadoresAdmin"
                             },
+                            onVerReportes = {
+                                pantalla = "ReportesProbadores"
+                            },
                             onVerGaleria = {
                                 volverGaleria = "Admin"
                                 pantalla = "Galeria"
@@ -209,6 +212,13 @@ class MainActivity : ComponentActivity() {
                         "ProbadoresAdmin" -> ProbadoresScreen(
                             probadorViewModel = probadorViewModel,
                             esAdministrador = true,
+                            onVolver = {
+                                pantalla = "Admin"
+                            }
+                        )
+
+                        "ReportesProbadores" -> ReportesScreen(
+                            probadorViewModel = probadorViewModel,
                             onVolver = {
                                 pantalla = "Admin"
                             }
